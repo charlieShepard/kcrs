@@ -70,6 +70,11 @@ h2 { font: 700 10.5px/1 "Avenir Next", Avenir, sans-serif; letter-spacing: .22em
 .box { margin: 14px 14px 0; background: var(--soft); color: var(--navy); border-radius: 14px; padding: 11px 14px 10px; font-size: 14.5px; display: flex; gap: 10px; }
 .box .i { flex: none; font-size: 19px; margin-top: 1px; }
 .box .cap { display: block; margin-bottom: 4px; color: var(--red); }
+.box.plainbox { background: var(--cream); color: var(--ink); }
+.box.walk { margin: 10px 14px 0; font-size: 14px; line-height: 1.45; }
+.histx { padding: 6px 20px 0; font-size: 16.5px; line-height: 1.55; color: var(--ink); }
+.histx h3 { font: 700 23px/1.2 J, sans-serif; color: var(--navy); margin: 18px 0 10px; }
+.histx .cap { color: var(--red); display: block; margin-top: 20px; }
 
 /* map cards */
 .mapcard { position: relative; margin: 0 14px 10px; border-radius: 16px; overflow: hidden; background: var(--cream); display: block; width: calc(100% - 28px); }
@@ -113,6 +118,7 @@ h2 { font: 700 10.5px/1 "Avenir Next", Avenir, sans-serif; letter-spacing: .22em
 .look b { font-weight: 700; letter-spacing: .12em; font-size: 10px; text-transform: uppercase; display: block; color: var(--red); margin-bottom: 1px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 11px; }
 .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--navy); border: 1.2px solid var(--navy); border-radius: 20px; padding: 3px 9px 2px; }
+.tag.soon { background: #c8102e; border-color: #c8102e; color: #fff; }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: var(--navy); color: #fff; border-radius: 11px; padding: 11px 14px 10px; font-size: 14.5px; font-weight: 600; flex: 1; white-space: nowrap; min-height: 44px; }
 .btn.alt { background: #fff; color: var(--navy); border: 1.5px solid var(--navy); }
@@ -275,6 +281,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
     <button class="x" id="tx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   <div class="scroll" id="tripbody"></div>
 </div>
+<div class="sheetpg" id="hist" role="dialog" aria-modal="true" aria-label="History note">
+  <div class="vbar"><div class="vt"><b>A little history</b><span id="histsub"></span></div>
+    <button class="x" id="hx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+  <div class="scroll"><div class="histx" id="histbody"></div></div>
+</div>
 <div class="gate" id="gate"><form id="gateform"><img src="icon-180.png" alt=""><h1>UK &amp; France</h1><p>Enter the family passphrase once. After that this phone remembers it.</p>
   <input id="pass" type="password" autocomplete="off" autocapitalize="off" aria-label="Passphrase"><button type="submit">Open</button><div class="err" id="gateerr"></div></form></div>
 <div class="toast" id="toast" role="status"></div>
@@ -355,8 +366,12 @@ function drawHead() {
   $("#kick").textContent = `${D.city} · ${D.dow} ${D.dom} ${D.month}`;
   $("#h1").textContent = D.title;
   const tn = todayN();
-  $("#sun").innerHTML = `<span class="chip">${ic("sun-horizon")}Sunrise ${D.sun.rise} am</span><span class="chip">${ic("moon")}Sunset ${D.sun.set} pm</span>` + (tn && tn !== D.n ? `<button class="chip" id="gotoday">${ic("calendar-blank")}Go to today</button>` : "");
+  $("#sun").innerHTML = `<span class="chip">${ic("sun-horizon")}Sunrise ${D.sun.rise} am</span><span class="chip">${ic("moon")}Sunset ${D.sun.set} pm</span>` + (D.history ? `<button class="chip" id="histbtn">${ic("scroll")}Today's history note</button>` : "") + (tn && tn !== D.n ? `<button class="chip" id="gotoday">${ic("calendar-blank")}Go to today</button>` : "");
   const g = $("#gotoday"); if (g) g.addEventListener("click", () => show(tn));
+  const hb = $("#histbtn"); if (hb) hb.addEventListener("click", () => {
+    $("#histsub").textContent = `${D.dow} ${D.dom} ${D.month} · ${D.city}`;
+    $("#histbody").innerHTML = `<span class="cap">Day ${D.n} of ${D.of}</span><h3>${esc(D.history.title)}</h3><p>${D.history.text}</p>`;
+    $("#hist").classList.add("on"); document.body.classList.add("lock"); $("#hist .scroll").scrollTop = 0; });
 }
 
 /* ---- who ---- */
@@ -448,7 +463,7 @@ function stopHtml(s) {
   const open = state.open.has(D.n + "-" + s.num);
   const tm = s.ap ? `${s.time} ${s.ap}` : (s.time || "");
   const kd = s.kind ? `<span class="kd">${tm ? " · " : ""}${esc(s.kind)}</span>` : "";
-  const tags = s.tags.map(([i, t]) => `<span class="tag">${ic(i)}${esc(t)}</span>`).join("");
+  const tags = s.tags.map(([i, t, c]) => `<span class="tag${c ? " " + c : ""}">${ic(i)}${esc(t)}</span>`).join("");
   const maps = s.maps.map(([id, f]) => mapCard(id, { height: 170, focus: f || "", name: s.maps.length > 1 })).join("");
   return `<div class="stop${open ? " open" : ""}${s.major ? "" : " minor"}" data-n="${s.num}" id="stop-${s.num}">
     <button class="sh" aria-expanded="${open}"><span class="tile" style="background:${s.color}">${ic(s.icon)}<span class="n">${s.num}</span></span>
@@ -462,15 +477,15 @@ function draw() {
   let h = "";
   for (const r of D.rows) {
     if (r.type === "sub") h += `<div class="subh">${r.text}</div>`;
-    else if (r.type === "note") h += `<div class="leg"><span class="m">${ic(r.icon)}</span><span>${r.time ? `<b>${esc(r.time)}${esc(r.ap)}</b> · ` : ""}${r.text}${r.tags.map(t => `<span class="tag">${esc(t[1])}</span>`).join("")}</span></div>`;
+    else if (r.type === "note") h += `<div class="leg"><span class="m">${ic(r.icon)}</span><span>${r.time ? `<b>${esc(r.time)}${esc(r.ap)}</b> · ` : ""}${r.text}${r.tags.map(t => `<span class="tag${t[2] ? " " + t[2] : ""}">${esc(t[1])}</span>`).join("")}</span></div>`;
     else if (seen(r)) h += stopHtml(r);
   }
   $("#tl").innerHTML = h;
-  $("#daymap").innerHTML = D.daymaps.map(id => mapCard(id, { name: D.daymaps.length > 1 })).join("");
+  $("#daymap").innerHTML = D.daymaps.map(id => mapCard(id, { name: D.daymaps.length > 1 })).join("") + (D.walks || []).map(w => `<div class="box plainbox walk">${ic("path")}<span>${w}</span></div>`).join("");
   drawNow(); markStops(); placePins();
 }
 function drawPre() {
-  let h = "";
+  let h = D.wear ? `<div class="box plainbox">${ic("coat-hanger")}<span><span class="cap">What to wear</span>${esc(D.wear)}</span></div>` : "";
   for (const f of D.first) h += `<div class="box">${ic("list-checks")}<span><span class="cap">${esc(f.label)}</span>${f.text}</span></div>`;
   if (D.box) h += `<div class="box" style="background:var(--cream);color:var(--ink)">${ic("users")}<span>${D.box}</span></div>`;
   $("#pre").innerHTML = h;
@@ -514,6 +529,7 @@ function drawTrip() {
 }
 $("#menu").addEventListener("click", () => { drawTrip(); $("#trip").classList.add("on"); document.body.classList.add("lock"); });
 $("#tx").addEventListener("click", () => { $("#trip").classList.remove("on"); document.body.classList.remove("lock"); });
+$("#hx").addEventListener("click", () => { $("#hist").classList.remove("on"); document.body.classList.remove("lock"); });
 $("#tripbody").addEventListener("click", e => { const b = e.target.closest(".bkr"); if (!b) return; const v = T.bookings[+b.dataset.i][1]; const m = v.match(/[A-Z0-9_-]*\d[A-Z0-9_-]{4,}/); copy(m ? m[0] : v); });
 
 /* ---- full-screen map: drag, pinch, wheel, double-tap ---- */
@@ -573,7 +589,7 @@ function openMap(id, focus) {
 }
 function closeMap() { $("#viewer").classList.remove("on"); document.body.classList.remove("lock"); }
 $("#vx").addEventListener("click", closeMap);
-document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("#viewer").classList.contains("on")) closeMap(); else if ($("#trip").classList.contains("on")) $("#tx").click(); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if ($("#viewer").classList.contains("on")) closeMap(); else if ($("#trip").classList.contains("on")) $("#tx").click(); else if ($("#hist").classList.contains("on")) $("#hx").click(); });
 $("#zin").addEventListener("click", () => zoomAt(1.6, vp.clientWidth / 2, vp.clientHeight / 2, true));
 $("#zout").addEventListener("click", () => zoomAt(1 / 1.6, vp.clientWidth / 2, vp.clientHeight / 2, true));
 $("#pchips").addEventListener("click", e => { const b = e.target.closest(".pc"); if (b) select(b.dataset.id, true); });
